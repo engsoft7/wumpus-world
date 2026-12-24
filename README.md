@@ -181,7 +181,7 @@ Contribuições são bem-vindas! Algumas áreas para melhoria:
 
 ## 📄 Licença
 
-Este projeto é livre para uso educacional e pessoal.
+Licença MIT, no arquivo [LICENSE](LICENSE).
 
 ---
 
