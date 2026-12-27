@@ -36,6 +36,7 @@ q - Sair do jogo
 - **🕳️ Poços:** Buracos profundos onde você pode cair
 - **💰 Ouro:** Tesouro que você deve coletar
 - **❓ Inexplorado:** Áreas ainda não visitadas
+- **⬜ 💨 💀 🌀 Visitado:** Sem pistas, com brisa, com fedor, ou com os dois
 
 ### Percepções (Pistas)
 - **💨 Brisa:** Indica que há um poço em uma sala adjacente
@@ -81,8 +82,8 @@ Posição (0,0): Sinto brisa + fedor
 
 ### Instalação e Execução
 ```bash
-# Clone ou baixe o arquivo wumpus_world.py
-python wumpus_world.py
+# Clone ou baixe o arquivo script.py
+python3 script.py
 ```
 
 ### Menu Principal

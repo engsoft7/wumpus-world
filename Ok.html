@@ -275,6 +275,7 @@
                 this.size = size;
                 this.world = [];
                 this.playerPos = [0, 0];
+                this.visited = new Set(['0,0']);
                 this.playerDirection = 0; // 0=Norte, 1=Leste, 2=Sul, 3=Oeste
                 this.hasArrow = true;
                 this.hasGold = false;
@@ -302,6 +303,31 @@
             }
 
             setupWorld() {
+                // Sorteia de novo até existir um caminho sem poços até o ouro
+                do {
+                    this.sortElements();
+                } while (!this.goldIsReachable());
+                this.addClues();
+            }
+
+            goldIsReachable() {
+                const seen = new Set(['0,0']);
+                const stack = [[0, 0]];
+                while (stack.length > 0) {
+                    const [row, col] = stack.pop();
+                    if (this.world[row][col] & this.GOLD) return true;
+                    for (const [dr, dc] of this.moves) {
+                        const [r, c] = [row + dr, col + dc];
+                        if (this.isValidPosition(r, c) && !seen.has(`${r},${c}`) && !(this.world[r][c] & this.PIT)) {
+                            seen.add(`${r},${c}`);
+                            stack.push([r, c]);
+                        }
+                    }
+                }
+                return false;
+            }
+
+            sortElements() {
                 // Limpa o mundo
                 this.world = Array(this.size).fill().map(() => Array(this.size).fill(0));
 
@@ -322,7 +348,9 @@
                 // Coloca o ouro
                 const goldPos = this.getRandomPosition(excludePositions);
                 this.world[goldPos[0]][goldPos[1]] |= this.GOLD;
+            }
 
+            addClues() {
                 // Adiciona brisas adjacentes aos poços
                 for (let i = 0; i < this.size; i++) {
                     for (let j = 0; j < this.size; j++) {
@@ -406,6 +434,7 @@
                 }
 
                 this.playerPos = [newRow, newCol];
+                this.visited.add(`${newRow},${newCol}`);
                 this.score -= 1;
 
                 const cell = this.world[newRow][newCol];
@@ -501,6 +530,7 @@
             }
 
             climbOut() {
+                if (this.gameOver) return false; // sair de novo somava mais 1000 pontos
                 if (this.playerPos[0] === 0 && this.playerPos[1] === 0) {
                     if (this.hasGold) {
                         this.addLogEntry("🏆 VITÓRIA! Escapou com o ouro!");
@@ -564,12 +594,18 @@
                             }
                         }
 
-                        // Efeitos visuais para bresa e fedor
-                        if (cell & this.BREEZE) {
+                        // Brisa e fedor só aparecem onde o jogador já passou.
+                        // Em todas as casas, as cores entregavam poços e Wumpus.
+                        const known = this.debugMode || this.visited.has(`${i},${j}`);
+                        if (known && !(i === 0 && j === 0)) {
+                            this.ctx.fillStyle = 'rgba(236, 240, 241, 0.12)';
+                            this.ctx.fillRect(x, y, this.cellSize, this.cellSize);
+                        }
+                        if (known && cell & this.BREEZE) {
                             this.ctx.fillStyle = 'rgba(52, 152, 219, 0.2)';
                             this.ctx.fillRect(x, y, this.cellSize, this.cellSize);
                         }
-                        if (cell & this.STENCH) {
+                        if (known && cell & this.STENCH) {
                             this.ctx.fillStyle = 'rgba(231, 76, 60, 0.2)';
                             this.ctx.fillRect(x, y, this.cellSize, this.cellSize);
                         }
@@ -585,6 +621,7 @@
                 // Desenha coordenadas
                 this.ctx.fillStyle = '#ecf0f1';
                 this.ctx.font = '12px Arial';
+                this.ctx.textAlign = 'left'; // o emoji deixava centralizado, e os números saíam cortados
                 for (let i = 0; i < this.size; i++) {
                     for (let j = 0; j < this.size; j++) {
                         const x = j * this.cellSize + 5;

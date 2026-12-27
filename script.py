@@ -7,6 +7,7 @@ class WumpusWorld:
         self.size = size
         self.world = [[0 for _ in range(size)] for _ in range(size)]
         self.player_pos = [0, 0]
+        self.visited = {(0, 0)}
         self.player_direction = 0  # 0=Norte, 1=Leste, 2=Sul, 3=Oeste
         self.has_arrow = True
         self.has_gold = False
@@ -29,6 +30,26 @@ class WumpusWorld:
 
     def setup_world(self):
         """Configura o mundo com Wumpus, poços e ouro"""
+        # Sorteia de novo até existir um caminho sem poços até o ouro
+        while True:
+            self._sort_elements()
+            if self.gold_is_reachable():
+                break
+
+        # Adiciona brisas adjacentes aos poços
+        for i in range(self.size):
+            for j in range(self.size):
+                if self.world[i][j] & self.PIT:
+                    self.add_adjacent_effect(i, j, self.BREEZE)
+
+        # Adiciona fedor adjacente ao Wumpus
+        for i in range(self.size):
+            for j in range(self.size):
+                if self.world[i][j] & self.WUMPUS:
+                    self.add_adjacent_effect(i, j, self.STENCH)
+
+    def _sort_elements(self):
+        """Sorteia as posições do Wumpus, dos poços e do ouro"""
         # Limpa o mundo
         self.world = [[0 for _ in range(self.size)] for _ in range(self.size)]
 
@@ -46,19 +67,22 @@ class WumpusWorld:
         gold_pos = self.get_random_position(exclude=[(0, 0), wumpus_pos])
         self.world[gold_pos[0]][gold_pos[1]] |= self.GOLD
 
-        # Adiciona brisas adjacentes aos poços
-        for i in range(self.size):
-            for j in range(self.size):
-                if self.world[i][j] & self.PIT:
-                    self.add_adjacent_effect(i, j, self.BREEZE)
+    def gold_is_reachable(self):
+        """Diz se dá para chegar ao ouro sem cair em poço (o Wumpus morre com a flecha)"""
+        seen = {(0, 0)}
+        stack = [(0, 0)]
+        while stack:
+            row, col = stack.pop()
+            if self.world[row][col] & self.GOLD:
+                return True
+            for dr, dc in self.moves:
+                pos = (row + dr, col + dc)
+                if self.is_valid_position(*pos) and pos not in seen and not self.world[pos[0]][pos[1]] & self.PIT:
+                    seen.add(pos)
+                    stack.append(pos)
+        return False
 
-        # Adiciona fedor adjacente ao Wumpus
-        for i in range(self.size):
-            for j in range(self.size):
-                if self.world[i][j] & self.WUMPUS:
-                    self.add_adjacent_effect(i, j, self.STENCH)
-
-    def get_random_position(self, exclude=[]):
+    def get_random_position(self, exclude=()):
         """Retorna uma posição aleatória válida"""
         while True:
             pos = (random.randint(0, self.size - 1), random.randint(0, self.size - 1))
@@ -108,6 +132,7 @@ class WumpusWorld:
             return False
 
         self.player_pos = [new_row, new_col]
+        self.visited.add((new_row, new_col))
         self.score -= 1  # Custo por movimento
 
         # Verifica perigos
@@ -206,6 +231,19 @@ class WumpusWorld:
             self.last_action = "❌ Só pode sair na posição (0,0)!"
             return False
 
+    def visited_symbol(self, row, col):
+        """O que o jogador já sabe de uma casa por onde passou"""
+        cell = self.world[row][col]
+        if cell & self.GOLD:
+            return "💰"
+        if cell & self.BREEZE and cell & self.STENCH:
+            return "🌀"
+        if cell & self.BREEZE:
+            return "💨"
+        if cell & self.STENCH:
+            return "💀"
+        return "⬜"
+
     def display_world(self, show_all=False):
         """Exibe o mundo (modo debug mostra tudo)"""
         os.system('cls' if os.name == 'nt' else 'clear')
@@ -245,6 +283,8 @@ class WumpusWorld:
                         print("💰", end=" ")
                     else:
                         print("⬜", end=" ")
+                elif (i, j) in self.visited:
+                    print(self.visited_symbol(i, j), end=" ")
                 else:
                     print("❓", end=" ")
             print()
@@ -328,15 +368,8 @@ q - Sair do jogo
                 self.get_help()
             elif command == 'm':
                 print("\n=== MAPA COMPLETO (DEBUG) ===")
-                temp = WumpusWorld()
-                temp.world = self.world
-                temp.player_pos = self.player_pos
-                temp.player_direction = self.player_direction
-                temp.score = self.score
-                temp.has_arrow = self.has_arrow
-                temp.has_gold = self.has_gold
-                temp.last_action = "🔍 Modo debug ativado"
-                temp.display_world(show_all=True)
+                self.last_action = "🔍 Modo debug ativado"
+                self.display_world(show_all=True)
                 input("Pressione Enter para continuar...")
             elif command == 'q':
                 self.last_action = "👋 Saindo do jogo..."
@@ -348,6 +381,8 @@ q - Sair do jogo
         self.display_world(show_all=True)
         if self.victory:
             print("🎉 VITÓRIA! Você completou o jogo!")
+        elif self.game_over and self.player_pos == [0, 0]:
+            print("🚪 Você saiu vivo, mas sem o ouro.")
         elif self.game_over:
             print("💀 GAME OVER!")
 
